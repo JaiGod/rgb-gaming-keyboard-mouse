@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JaKing RGB Gaming Set - 3D Viewer</title>
+<meta name="description" content="Interactive 3D RGB gaming keyboard, mouse and mousepad modeled in Blender by Jaineil Rana (JaKing Studios).">
+<style>
+  :root { --glass: rgba(12,14,22,.72); --line: rgba(255,255,255,.12); --txt: #e9eefc; --dim: #93a0bd; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05060b; color: var(--txt); font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+  header { position: fixed; top: 0; left: 0; right: 0; padding: 18px 22px; pointer-events: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  h1 { margin: 0; font-size: clamp(18px, 2.6vw, 30px); letter-spacing: .14em; font-weight: 800;
+       background: linear-gradient(90deg,#3d7bff,#b44dff,#ff3d8b,#ffb13d,#5dff6a,#3df0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header p { margin: 4px 0 0; color: var(--dim); font-size: 13px; letter-spacing: .06em; }
+  .tags { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .tag { font-size: 12px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--glass); color: var(--dim); }
+  .tag b { color: #6dffb0; font-weight: 600; }
+  .panel { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+           padding: 10px 12px; background: var(--glass); border: 1px solid var(--line); border-radius: 16px; backdrop-filter: blur(10px); max-width: calc(100vw - 24px); }
+  .group { display: flex; gap: 6px; align-items: center; }
+  .group + .group { padding-left: 10px; border-left: 1px solid var(--line); }
+  .group span { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .1em; margin-right: 2px; }
+  button { font: inherit; font-size: 13px; color: var(--txt); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,.14); }
+  button.on { background: linear-gradient(135deg,#3d7bff,#b44dff); border-color: transparent; }
+  #load { position: fixed; inset: 0; display: grid; place-items: center; background: #05060b; transition: opacity .6s; font-size: 14px; letter-spacing: .2em; color: var(--dim); }
+  #load.hide { opacity: 0; pointer-events: none; }
+  footer { position: fixed; right: 14px; bottom: 6px; font-size: 11px; color: #5d6884; }
+  footer a { color: #8aa0d6; }
+  @media (max-width: 720px) { .tags { display: none; } .panel { bottom: 10px; } footer { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<header>
+  <div>
+    <h1>JAKING RGB GAMING SET</h1>
+    <p>Keyboard + Mouse + Mousepad &middot; modeled in Blender by Jaineil Rana</p>
+  </div>
+  <div class="tags">
+    <div class="tag"><b>&#10003;</b> Colorful backlight</div>
+    <div class="tag"><b>&#10003;</b> 104 keys</div>
+    <div class="tag"><b>&#10003;</b> Crackle-glow mouse</div>
+  </div>
+</header>
+<div class="panel">
+  <div class="group" id="modes"><span>Lighting</span>
+    <button data-mode="wave" class="on">Wave</button>
+    <button data-mode="static">Static</button>
+    <button data-mode="breathe">Breathe</button>
+    <button data-mode="off">Off</button>
+  </div>
+  <div class="group" id="views"><span>View</span>
+    <button data-view="full">Full set</button>
+    <button data-view="keyboard">Keyboard</button>
+    <button data-view="mouse">Mouse</button>
+  </div>
+  <div class="group"><button id="spin" class="on">Auto-rotate</button></div>
+</div>
+<footer>Drag to orbit &middot; scroll to zoom &middot; <a href="https://github.com/JaiGod/rgb-gaming-keyboard-mouse">source on GitHub</a></footer>
+<div id="load">LOADING MODEL&hellip;</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const canvas = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060b);
+scene.fog = new THREE.Fog(0x05060b, 14, 30);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 100);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.minDistance = 1.2;
+controls.maxDistance = 16;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.6;
+
+const key = new THREE.DirectionalLight(0xfff4e8, 1.1);
+key.position.set(1, 7, 4);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 0.5, far: 20 });
+key.shadow.bias = -0.0005;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x4d7dff, 0.8);
+rim.position.set(-6, 3, -5);
+scene.add(rim);
+
+const desk = new THREE.Mesh(new THREE.CircleGeometry(30, 64), new THREE.MeshStandardMaterial({ color: 0x0b0c12, roughness: 0.42, metalness: 0.2 }));
+desk.rotation.x = -Math.PI / 2;
+desk.position.y = -0.002;
+desk.receiveShadow = true;
+scene.add(desk);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.5, 0.82);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+const zones = [];       // { mat, i }
+const glow = [];        // other emissive materials { mat, base }
+let mode = "wave";
+const VIEWS = {
+  full:     { pos: [0.6, 4.6, 6.6],  tgt: [0.55, 0.1, -0.3] },
+  keyboard: { pos: [-0.8, 2.6, 3.2], tgt: [-0.75, 0.15, -0.35] },
+  mouse:    { pos: [4.4, 1.5, 1.6],  tgt: [3.2, 0.2, -0.27] },
+};
+let fly = null;
+function setView(name, instant) {
+  const v = VIEWS[name];
+  const p = new THREE.Vector3(...v.pos), t = new THREE.Vector3(...v.tgt);
+  if (instant) { camera.position.copy(p); controls.target.copy(t); controls.update(); return; }
+  fly = { p0: camera.position.clone(), t0: controls.target.clone(), p, t, k: 0 };
+}
+setView("full", true);
+
+new GLTFLoader().load("model/gaming_set.glb", (gltf) => {
+  const seen = new Set();
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true;
+    o.receiveShadow = true;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (seen.has(m)) continue;
+      seen.add(m);
+      const z = /^RGB_Zone_(\d+)/.exec(m.name);
+      if (z) zones.push({ mat: m, i: parseInt(z[1], 10) });
+      else if (m.emissiveIntensity > 0 && (m.emissiveMap || m.emissive.getHex() !== 0)) glow.push({ mat: m, base: m.emissiveIntensity });
+      if (m.map) m.map.anisotropy = 8;
+    }
+  });
+  scene.add(gltf.scene);
+  document.getElementById("load").classList.add("hide");
+}, undefined, (err) => { document.getElementById("load").textContent = "COULD NOT LOAD MODEL"; console.error(err); });
+
+const NZ = 16, col = new THREE.Color();
+function light(t) {
+  for (const { mat, i } of zones) {
+    const base = 0.62 + (i + 0.5) / NZ * 0.98;
+    let h = base, v = 3.2;
+    if (mode === "wave") h = base - t * 0.12;
+    if (mode === "breathe") v = 3.2 * (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 1.6)));
+    if (mode === "off") v = 0;
+    col.setHSL(((h % 1) + 1) % 1, 1, 0.5);
+    mat.emissive.copy(col);
+    mat.emissiveIntensity = v;
+  }
+  for (const { mat, base } of glow) {
+    let v = base;
+    if (mode === "breathe") v = base * (0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 1.6)));
+    if (mode === "wave") v = base * (0.85 + 0.15 * Math.sin(t * 2.2));
+    if (mode === "off") v = 0;
+    mat.emissiveIntensity = v;
+  }
+}
+
+function pick(groupId, attr, fn) {
+  const g = document.getElementById(groupId);
+  g.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (groupId === "modes") { g.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }
+    fn(b.dataset[attr]);
+  });
+}
+pick("modes", "mode", (m) => { mode = m; });
+pick("views", "view", (v) => setView(v));
+const spin = document.getElementById("spin");
+spin.addEventListener("click", () => { controls.autoRotate = !controls.autoRotate; spin.classList.toggle("on", controls.autoRotate); });
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 58 : 38;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta(), t = clock.elapsedTime;
+  if (fly) {
+    fly.k = Math.min(1, fly.k + dt / 1.1);
+    const e = fly.k * fly.k * (3 - 2 * fly.k);
+    camera.position.lerpVectors(fly.p0, fly.p, e);
+    controls.target.lerpVectors(fly.t0, fly.t, e);
+    if (fly.k >= 1) fly = null;
+  }
+  light(t);
+  controls.update();
+  composer.render();
+});
+</script>
+</body>
+</html>
