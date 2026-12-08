@@ -19,6 +19,12 @@ Open the live link above (or serve this folder and open `index.html`). Controls:
 - Lighting modes: **Wave**, **Static**, **Breathe**, **Off**
 - Camera presets: **Full set**, **Keyboard**, **Mouse**
 - Drag to orbit, scroll to zoom, toggle auto-rotate
+- **Music** button: plays a real royalty-free track and the lights pulse with it
+
+## Music credit
+
+- Track: The Nymph's Quest by Shane Ivers - https://www.silvermansound.com, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- `audio/the-nymphs-quest.mp3`: the music track
 
 ## Files
 
